@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { copyFile, lstat, readFile, stat, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { buildResume } from './build.js';
 
@@ -50,7 +51,7 @@ function printHelp(): void {
       '  --config <path>  JSON 설정 파일 (기본값: ./resume.json)',
       '  --help           사용법을 표시합니다.',
       '',
-      '기본 출력 경로는 ./dist 입니다.',
+      '출력 파일은 ./index.html, ./styles.css 및 ./dist 에 생성됩니다.',
       '',
     ].join('\n'),
   );
@@ -63,6 +64,28 @@ function errorMessage(error: unknown): string {
   return String(error);
 }
 
+async function ensureRootOutputsSafe(configPath: string): Promise<void> {
+  const configInfo = await stat(configPath);
+  for (const name of ['index.html', 'styles.css']) {
+    const output = path.resolve(process.cwd(), name);
+    let outputInfo;
+    try {
+      outputInfo = await lstat(output);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        continue;
+      }
+      throw error;
+    }
+    if (outputInfo.isSymbolicLink()) {
+      throw new Error(`출력 파일은 심볼릭 링크일 수 없습니다: ${output}`);
+    }
+    if (outputInfo.dev === configInfo.dev && outputInfo.ino === configInfo.ino) {
+      throw new Error(`출력 파일이 설정 파일과 겹칩니다: ${output}`);
+    }
+  }
+}
+
 async function main(): Promise<void> {
   const options = parseArguments(process.argv.slice(2));
   if (options.help) {
@@ -72,7 +95,15 @@ async function main(): Promise<void> {
 
   const configPath = path.resolve(process.cwd(), options.configPath);
   const outputPath = path.resolve(process.cwd(), 'dist');
+  await ensureRootOutputsSafe(configPath);
   await buildResume(configPath, outputPath);
+  const html = await readFile(path.join(outputPath, 'index.html'), 'utf8');
+  await copyFile(path.join(outputPath, 'styles.css'), path.resolve(process.cwd(), 'styles.css'));
+  await writeFile(
+    path.resolve(process.cwd(), 'index.html'),
+    html.replaceAll('src="assets/', 'src="dist/assets/'),
+    'utf8',
+  );
   process.stdout.write(`이력서를 빌드했습니다: ${outputPath}\n`);
 }
 

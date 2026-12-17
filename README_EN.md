@@ -14,9 +14,9 @@ npm install
 npm run build
 ```
 
-Open `dist/index.html` in a browser to preview the result. The `dist/` directory contains `index.html`, `styles.css`, and the configured photo, if any. Publish the entire `dist/` directory to a static host such as GitHub Pages or Netlify. A successful build replaces the existing `dist/` directory, so do not keep separate files there.
+Open the root `index.html` in a browser to preview the result. It requires the root `styles.css` and, when a photo is configured, `dist/assets/`. The `dist/` directory contains `index.html`, `styles.css`, and the configured photo, if any. Publish the entire `dist/` directory to a static host such as GitHub Pages or Netlify. A successful build replaces the existing `dist/` directory, so do not keep separate files there.
 
-To use another configuration file or show help, run the commands below. The output is always `dist/` in the current working directory.
+To use another configuration file or show help, run the commands below. The output is written to `index.html`, `styles.css`, and `dist/` in the current working directory.
 
 ```sh
 npm run build -- --config ./my-resume.json

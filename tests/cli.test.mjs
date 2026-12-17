@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -53,6 +53,75 @@ describe('cli', () => {
       const html = await readFile(path.join(directory, 'dist', 'index.html'), 'utf8');
       assert.match(html, /CLI 사용자/);
     });
+  });
+
+  it('주어진 기본 설정으로 실행하면 현재 폴더에 페이지와 스타일을 만들고 기존 파일을 보존한다', async () => {
+    await withTempDirectory(async (directory) => {
+      await writeFile(
+        path.join(directory, 'resume.json'),
+        JSON.stringify({
+          theme: 'minimal',
+          profile: { name: '루트 출력 사용자', headline: 'Backend Developer' },
+        }),
+      );
+      await writeFile(path.join(directory, 'keep.txt'), '기존 파일');
+
+      const result = spawnSync(process.execPath, [cliPath], {
+        cwd: directory,
+        encoding: 'utf8',
+      });
+
+      assert.equal(result.status, 0, result.stderr || result.stdout);
+      const html = await readFile(path.join(directory, 'index.html'), 'utf8');
+      const css = await readFile(path.join(directory, 'styles.css'), 'utf8');
+      assert.match(html, /루트 출력 사용자/);
+      assert.ok(css.length > 0);
+      assert.equal(await readFile(path.join(directory, 'keep.txt'), 'utf8'), '기존 파일');
+    });
+  });
+
+  it('주어진 잘못된 기본 설정으로 실행하면 기존 루트 출력 파일을 보존한다', async () => {
+    await withTempDirectory(async (directory) => {
+      await writeFile(path.join(directory, 'resume.json'), '{ invalid json');
+      await writeFile(path.join(directory, 'index.html'), '기존 페이지');
+      await writeFile(path.join(directory, 'styles.css'), '기존 스타일');
+
+      const result = spawnSync(process.execPath, [cliPath], {
+        cwd: directory,
+        encoding: 'utf8',
+      });
+
+      assert.notEqual(result.status, 0);
+      assert.equal(await readFile(path.join(directory, 'index.html'), 'utf8'), '기존 페이지');
+      assert.equal(await readFile(path.join(directory, 'styles.css'), 'utf8'), '기존 스타일');
+    });
+  });
+
+  it('주어진 루트 출력 파일 또는 심볼릭 링크를 설정 파일로 지정하면 원본을 덮어쓰지 않는다', async () => {
+    for (const configName of ['index.html', 'styles.css', 'config-alias.json']) {
+      await withTempDirectory(async (directory) => {
+        const configPath = path.join(directory, configName);
+        const targetName = configName === 'styles.css' ? 'styles.css' : 'index.html';
+        const targetPath = path.join(directory, targetName);
+        const config = JSON.stringify({
+          theme: 'minimal',
+          profile: { name: '설정 파일 보호', headline: 'Backend Developer' },
+        });
+
+        await writeFile(targetPath, config);
+        if (configName === 'config-alias.json') {
+          await symlink(targetName, configPath);
+        }
+
+        const result = spawnSync(process.execPath, [cliPath, '--config', configName], {
+          cwd: directory,
+          encoding: 'utf8',
+        });
+
+        assert.notEqual(result.status, 0, `${configName} 설정은 출력 파일과 겹치므로 실패해야 함`);
+        assert.equal(await readFile(targetPath, 'utf8'), config);
+      });
+    }
   });
 
   it('주어진 지원하지 않는 옵션으로 실행하면 실패 코드로 종료한다', async () => {

@@ -16,9 +16,9 @@ npm install
 npm run build
 ```
 
-브라우저에서 `dist/index.html`을 열어 결과를 확인하세요. `dist/`에는 `index.html`, `styles.css`와 설정한 사진이 생성됩니다. 배포할 때는 `dist/` 폴더 전체를 GitHub Pages, Netlify 등 정적 호스팅에 올리세요. 빌드가 성공하면 기존 `dist/` 폴더는 새 결과로 교체되므로 별도 파일을 보관하지 마세요.
+브라우저에서 루트의 `index.html`을 열어 결과를 확인하세요. 루트의 `styles.css`와 사진이 있는 경우 `dist/assets/`도 함께 필요합니다. `dist/`에는 `index.html`, `styles.css`와 설정한 사진이 생성됩니다. 배포할 때는 `dist/` 폴더 전체를 GitHub Pages, Netlify 등 정적 호스팅에 올리세요. 빌드가 성공하면 기존 `dist/` 폴더는 새 결과로 교체되므로 별도 파일을 보관하지 마세요.
 
-다른 설정 파일을 사용하거나 도움말을 보려면 다음 명령을 실행하세요. 출력 경로는 현재 작업 디렉터리의 `dist/`입니다.
+다른 설정 파일을 사용하거나 도움말을 보려면 다음 명령을 실행하세요. 출력 파일은 현재 작업 디렉터리의 `index.html`, `styles.css`와 `dist/`에 생성됩니다.
 
 ```sh
 npm run build -- --config ./my-resume.json
